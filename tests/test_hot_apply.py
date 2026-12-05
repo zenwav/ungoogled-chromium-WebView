@@ -48,19 +48,33 @@ def test_apply_pending_order(tmp_path):
 def test_apply_pending_continues_after_failure(tmp_path):
     sb = Sandbox(tmp_path)
     sb.fixture("dumpsys_webviewupdate", WVU_ACTIVE)
+    sb.record_chmod()
     mod = module(tmp_path, "config\nwebview\n")
     failing_config = """
 vwv_pm_install() {
-  case "$1" in *VanadiumConfig*) return 1 ;; esac
+  case "$1" in *VanadiumConfig*) echo "Failure [INSTALL_FAILED_TEST]"; return 1 ;; esac
   pm install -r -S "$(wc -c < "$1" | tr -d ' ')" < "$1"
 }
 """
-    r = run_sh(sb, f"vwv_apply_pending {q(mod)}", extra=failing_config)
+    run_sh(sb, f"umask 0; vwv_apply_pending {q(mod)}", extra=failing_config)
     assert installs(sb) == ["pm install -r -S 7"]
-    assert "vwv: install of config failed" in r.stdout
+    log = mod / "hot-apply.log"
+    assert log.read_text().splitlines() == ["install of config failed: Failure [INSTALL_FAILED_TEST]"]
+    assert sb.modes_set(log) == ["0644"]
     assert not (mod / ".pending-install").exists()
     # A failed no-reboot install must not look like success; a reboot applies the module's copy.
     assert description(mod) == STATUS_REBOOT_PENDING
+
+
+def test_apply_pending_success_leaves_no_log(tmp_path):
+    sb = Sandbox(tmp_path)
+    sb.fixture("dumpsys_webviewupdate", WVU_ACTIVE)
+    mod = module(tmp_path, "webview\n")
+    (mod / "hot-apply.log").write_text("install of webview failed: an older failure\n")
+    run_sh(sb, f"vwv_apply_pending {q(mod)}")
+    assert installs(sb) == ["pm install -r -S 7"]
+    assert not (mod / "hot-apply.log").exists()
+    assert description(mod) == STATUS_ACTIVE
 
 
 def test_apply_pending_empty_is_status_only(tmp_path):
@@ -83,6 +97,6 @@ def test_hot_apply_script_detaches(tmp_path):
     r = run_script(sb, mod / "hot-apply.sh", cwd=mod)
     assert r.returncode == 0
     assert wait_for(lambda: not (mod / ".pending-install").exists())
-    assert wait_for(lambda: (mod / "hot-apply.log").exists())
     assert wait_for(lambda: installs(sb) == ["pm install -r -S 7"])
     assert wait_for(lambda: description(mod) == STATUS_ACTIVE)
+    assert not (mod / "hot-apply.log").exists()

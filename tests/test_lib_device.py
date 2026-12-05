@@ -1,6 +1,4 @@
-import subprocess
-
-from conftest import Sandbox, q, run_sh, sh_path
+from conftest import Sandbox, q, run_sh
 
 WV = "app.vanadium.webview"
 CFG = "app.vanadium.config"
@@ -138,18 +136,14 @@ def test_set_description_only_touches_description(tmp_path):
 
 def test_set_description_leaves_module_prop_0644(tmp_path):
     # Boot scripts run with umask 0, so a rewritten module.prop would otherwise be 0666.
-    # This checkout's filesystem ignores modes, so record the chmod calls instead.
     sb = Sandbox(tmp_path)
-    real = subprocess.run(["sh", "-c", "command -v chmod"], capture_output=True, text=True).stdout.strip()
-    (sb.stubbin / "chmod").write_bytes(f'#!/bin/sh\necho "chmod $*" >> "$CALLS"\nexec {real} "$@"\n'.encode())
-    subprocess.run(["sh", "-c", f"{real} +x {q(sb.stubbin / 'chmod')}"], check=True)
+    sb.record_chmod()
     prop = tmp_path / "module.prop"
     prop.write_bytes(b"id=Vanadium-WebView\ndescription=old\n")
     r = run_sh(sb, f"umask 0; vwv_set_description {q(prop)} new")
     assert r.returncode == 0
     assert prop.read_text().splitlines() == ["id=Vanadium-WebView", "description=new"]
-    modes = [c.split()[1] for c in sb.call_lines() if c.startswith("chmod ") and sh_path(prop) in c]
-    assert modes == ["0644"]
+    assert sb.modes_set(prop) == ["0644"]
 
 
 def q_text(text: str) -> str:

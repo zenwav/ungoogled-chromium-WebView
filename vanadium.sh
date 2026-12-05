@@ -7,6 +7,7 @@ VWV_RAW_BASE="https://gitlab.com/grapheneos/platform_external_vanadium/-/raw/17"
 VWV_REF=17
 VWV_STATE_FILE=.vanadium-sha256
 VWV_PENDING_FILE=.pending-install
+VWV_LOG_FILE=hot-apply.log
 
 # Overridable for tests; production defaults.
 VWV_LIVE_DIR=${VWV_LIVE_DIR:-/data/adb/modules/Vanadium-WebView}
@@ -271,19 +272,22 @@ vwv_foldback() {
 
 # After a hot install: install the changed packages from the live module (Config first),
 # so running apps switch right away. The next boot folds Android's /data copy back.
+# hot-apply.log exists only after a failed install and holds pm's error.
 vwv_apply_pending() {
-  local mod="$1" key="" failed=0
+  local mod="$1" key="" out="" failed=0
+  rm -f "$mod/$VWV_LOG_FILE"
   if [ -f "$mod/$VWV_PENDING_FILE" ]; then
     for key in config webview; do
       grep -qx "$key" "$mod/$VWV_PENDING_FILE" || continue
-      if ! vwv_pm_install "$mod/$(vwv_apk_rel "$key")"; then
-        echo "vwv: install of $key failed"
+      if ! out=$(vwv_pm_install "$mod/$(vwv_apk_rel "$key")" 2>&1); then
+        printf 'install of %s failed: %s\n' "$key" "$out" >> "$mod/$VWV_LOG_FILE"
         failed=1
       fi
     done
     rm -f "$mod/$VWV_PENDING_FILE"
   fi
   if [ "$failed" = 1 ]; then
+    chmod 0644 "$mod/$VWV_LOG_FILE"
     # The module already holds the new APK; the next boot serves it as the system copy.
     vwv_set_description "$mod/module.prop" "$VWV_STATUS_REBOOT_PENDING"
   else

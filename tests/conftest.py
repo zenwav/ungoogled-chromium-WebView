@@ -124,6 +124,20 @@ class Sandbox:
         path.write_bytes(content.encode() if isinstance(content, str) else content)
         return path
 
+    def record_chmod(self) -> None:
+        """Log chmod calls to CALLS and run the real chmod.
+
+        This checkout's filesystem ignores modes, so tests check the chmod calls instead.
+        """
+        real = subprocess.run(["sh", "-c", "command -v chmod"], capture_output=True, text=True).stdout.strip()
+        stub = self.stubbin / "chmod"
+        stub.write_bytes(f'#!/bin/sh\necho "chmod $*" >> "$CALLS"\nexec {real} "$@"\n'.encode())
+        subprocess.run(["sh", "-c", f"{real} +x {q(stub)}"], check=True)
+
+    def modes_set(self, path) -> list[str]:
+        """Modes passed to chmod for `path` (or a temp file next to it), in call order."""
+        return [c.split()[1] for c in self.call_lines() if c.startswith("chmod ") and sh_path(path) in c]
+
     def remove_fixture(self, name: str) -> None:
         (self.fix / name).unlink(missing_ok=True)
 

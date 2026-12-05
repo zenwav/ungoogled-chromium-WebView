@@ -180,6 +180,85 @@ vwv_set_description() {
     "$prop" > "$tmp" && mv -f "$tmp" "$prop"
 }
 
+# --- Staging, installing, fold-back ---
+
+VWV_LABEL=u:object_r:system_file:s0
+
+vwv_download() {
+  "$CURL" --silent --show-error --fail --location --connect-timeout 20 --retry 3 \
+    --dns-servers 1.1.1.1,1.0.0.1 -o "$2" "$1" 2>/dev/null
+}
+
+# Label the APK, and every directory from it up to (not including) system/, as system_file.
+vwv_label() {
+  local mod="$1" rel="$2" dir=""
+  set_perm "$mod/$rel" 0 0 0644 "$VWV_LABEL"
+  dir=$(dirname "$rel")
+  while [ "$dir" != system ] && [ "$dir" != . ] && [ "$dir" != / ]; do
+    set_perm "$mod/$dir" 0 0 0755 "$VWV_LABEL"
+    dir=$(dirname "$dir")
+  done
+}
+
+# vwv_stage <key> <changed 0|1> <sha256> <size> <live_dir> <modpath>
+# Unchanged: copy from the live module (never a hard link). Changed: download and verify.
+# Prints only its error line on failure.
+vwv_stage() {
+  local key="$1" changed="$2" sha="$3" size="$4" live="$5" mod="$6" rel="" out=""
+  rel=$(vwv_apk_rel "$key") || return 1
+  out="$mod/$rel"
+  mkdir -p "$(dirname "$out")"
+  rm -f "$out"
+  if [ "$changed" != 1 ]; then
+    if ! cp "$live/$rel" "$out" 2>/dev/null; then
+      rm -f "$out"
+      echo "! Could not copy $key from the installed module."
+      return 1
+    fi
+  else
+    if ! vwv_download "$(vwv_raw_url "$key")" "$out"; then
+      rm -f "$out"
+      echo "! Download of $key failed."
+      return 1
+    fi
+    if [ "$(vwv_sha256 "$out")" != "$sha" ] || [ "$(wc -c < "$out" | tr -d ' ')" != "$size" ]; then
+      rm -f "$out"
+      echo "! $key download is corrupt (checksum mismatch)."
+      return 1
+    fi
+  fi
+  vwv_label "$mod" "$rel"
+}
+
+vwv_pm_install() {
+  local size=""
+  size=$(wc -c < "$1" | tr -d ' ')
+  pm install -r -S "$size" < "$1"
+}
+
+# Remove Android's /data copy when it is byte-identical to the module's APK.
+vwv_foldback() {
+  local key="$1" mod="$2" pkg="" apk="" want=""
+  pkg=$(vwv_pkg "$key") || return 1
+  vwv_is_updated_system "$pkg" || return 0
+  apk=$(vwv_active_apk "$pkg") || return 0
+  want=$(vwv_state_get "$mod" "$key")
+  [ -n "$want" ] || return 0
+  [ "$(vwv_sha256 "$apk")" = "$want" ] || return 0
+  pm uninstall-system-updates "$pkg"
+}
+
+vwv_uninstall_packages() {
+  pm uninstall "$(vwv_pkg config)"
+  pm uninstall "$(vwv_pkg webview)"
+}
+
+vwv_wait_boot() {
+  until [ "$(getprop sys.boot_completed)" = 1 ]; do
+    sleep 2
+  done
+}
+
 # vwv_choose_mode <setup 0|1> <webview_changed 0|1> <config_changed 0|1>
 vwv_choose_mode() {
   if [ "$1" != 1 ]; then

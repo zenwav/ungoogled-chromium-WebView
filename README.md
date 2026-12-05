@@ -32,7 +32,7 @@ After a no-reboot update, Android briefly keeps a second copy of the WebView; th
 
 ## Status
 
-The module's description in the KernelSU manager shows whether Vanadium is the active WebView, is installed but not selected, or isn't in Android's WebView list (usually a metamodule problem).
+The module's description in the KernelSU manager shows whether Vanadium is the active WebView, is installed but not selected, or isn't in Android's WebView list (usually a metamodule problem). If a no-reboot update couldn't be installed, it says so; reboot to finish the update.
 
 ## Uninstalling
 

@@ -101,3 +101,15 @@ def test_build_zip(tmp_path):
         assert required in names, required
     assert not [n for n in names if n.startswith(("docs/", "tests/", "ci/")) or n.endswith(".placeholder")]
     assert not [n for n in names if "\\" in n]
+
+
+def test_compute_check_bumps_code_on_tie():
+    # A newer commit in the same UTC hour as the last release would reuse its versionCode,
+    # and KernelSU only offers updates with a higher versionCode.
+    wv = [{"title": "version 158.0.8127.92.0", "id": "wvsha", "committed_date": WV_DATE}]
+    cfg = [{"title": "Vanadium Config version 229", "id": "cfgsha", "committed_date": CFG_DATE}]
+    out = release.compute_check({"default_branch": "17"}, wv, cfg,
+                                {"version": "158.0.8127.92.0-config228", "versionCode": 26120116})
+    assert out["version"] == "158.0.8127.92.0-config229"
+    assert out["version_code"] == "26120117"
+    assert out["is_newer"] == "true"

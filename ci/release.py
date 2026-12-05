@@ -82,7 +82,10 @@ def compute_check(project: dict, webview_commits: list[dict], config_commits: li
         raise SystemExit("Could not find a WebView or Config version in recent GitLab commits.")
     version = module_version(wv[0], cfg[0])
     code = version_code(wv[2], cfg[2])
-    newer = needs_release(version, code, str(current.get("version", "")), int(current.get("versionCode", 0)))
+    cur_version, cur_code = str(current.get("version", "")), int(current.get("versionCode", 0))
+    if version != cur_version and code <= cur_code:
+        code = cur_code + 1  # KernelSU only offers a strictly higher versionCode
+    newer = needs_release(version, code, cur_version, cur_code)
     return {"version": version, "version_code": str(code), "webview_version": wv[0],
             "config_version": str(cfg[0]), "webview_commit": wv[1], "config_commit": cfg[1],
             "is_newer": "true" if newer else "false"}

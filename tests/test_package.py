@@ -54,3 +54,9 @@ def test_no_hard_links_in_scripts():
 def test_no_dumpsys_package_in_scripts():
     for name in SCRIPTS:
         assert "dumpsys package" not in (REPO / name).read_text(encoding="utf-8"), name
+
+
+def test_no_workflows_on_module_branch():
+    # Workflows run from `main`; a copy here could be dispatched against this branch and
+    # publish a release with the old packaging logic.
+    assert not (REPO / ".github" / "workflows").exists()

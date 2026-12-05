@@ -126,6 +126,7 @@ vwv_overlay_dir() {
 VWV_STATUS_ACTIVE="✅ Active: Vanadium is the system WebView"
 VWV_STATUS_NOT_SELECTED="⚠️ Installed but not selected: Developer options → WebView implementation → Vanadium"
 VWV_STATUS_MISSING="❌ Not in Android's WebView list: is the metamodule mounting this module?"
+VWV_STATUS_REBOOT_PENDING="⚠️ Update not applied yet: reboot to finish it (see hot-apply.log)"
 
 # The line of `pm list packages -s -f <pkg>` for exactly <pkg> (FILTER is a substring match).
 vwv_pkg_line() {
@@ -266,17 +267,23 @@ vwv_foldback() {
 # After a hot install: install the changed packages from the live module (Config first),
 # so running apps switch right away. The next boot folds Android's /data copy back.
 vwv_apply_pending() {
-  local mod="$1" key=""
+  local mod="$1" key="" failed=0
   if [ -f "$mod/$VWV_PENDING_FILE" ]; then
     for key in config webview; do
       grep -qx "$key" "$mod/$VWV_PENDING_FILE" || continue
       if ! vwv_pm_install "$mod/$(vwv_apk_rel "$key")"; then
         echo "vwv: install of $key failed"
+        failed=1
       fi
     done
     rm -f "$mod/$VWV_PENDING_FILE"
   fi
-  vwv_set_description "$mod/module.prop" "$(vwv_status_text)"
+  if [ "$failed" = 1 ]; then
+    # The module already holds the new APK; the next boot serves it as the system copy.
+    vwv_set_description "$mod/module.prop" "$VWV_STATUS_REBOOT_PENDING"
+  else
+    vwv_set_description "$mod/module.prop" "$(vwv_status_text)"
+  fi
 }
 
 vwv_uninstall_packages() {

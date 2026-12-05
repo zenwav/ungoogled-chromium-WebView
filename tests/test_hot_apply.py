@@ -6,6 +6,7 @@ from conftest import REPO, Sandbox, q, run_script, run_sh, wait_for
 WV_REL = "system/app/VanadiumWebView/VanadiumWebView.apk"
 CFG_REL = "system/app/VanadiumConfig/VanadiumConfig.apk"
 STATUS_ACTIVE = "✅ Active: Vanadium is the system WebView"
+STATUS_REBOOT_PENDING = "⚠️ Update not applied yet: reboot to finish it (see hot-apply.log)"
 WVU_ACTIVE = ("  Current WebView package (name, version): (app.vanadium.webview, 1)\n  WebView packages:\n"
               "    Valid package app.vanadium.webview (versionName: 1, versionCode: 1, targetSdkVersion: 36) "
               "is  installed/enabled for all users\n")
@@ -58,7 +59,8 @@ vwv_pm_install() {
     assert installs(sb) == ["pm install -r -S 7"]
     assert "vwv: install of config failed" in r.stdout
     assert not (mod / ".pending-install").exists()
-    assert description(mod) == STATUS_ACTIVE
+    # A failed no-reboot install must not look like success; a reboot applies the module's copy.
+    assert description(mod) == STATUS_REBOOT_PENDING
 
 
 def test_apply_pending_empty_is_status_only(tmp_path):

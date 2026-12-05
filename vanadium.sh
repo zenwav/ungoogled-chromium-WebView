@@ -106,6 +106,80 @@ vwv_state_write() {
   printf 'webview %s\nconfig %s\n' "$2" "$3" > "$1/$VWV_STATE_FILE"
 }
 
+# --- Device state (pm list packages + dumpsys webviewupdate; never dumpsys package) ---
+
+VWV_STATUS_ACTIVE="✅ Active: Vanadium is the system WebView"
+VWV_STATUS_NOT_SELECTED="⚠️ Installed but not selected: Developer options → WebView implementation → Vanadium"
+VWV_STATUS_MISSING="❌ Not in Android's WebView list: is the metamodule mounting this module?"
+
+# The line of `pm list packages -s -f <pkg>` for exactly <pkg> (FILTER is a substring match).
+vwv_pkg_line() {
+  pm list packages -s -f "$1" 2>/dev/null | tr -d '\r' | awk -v p="=$1" '
+    length($0) >= length(p) && substr($0, length($0) - length(p) + 1) == p { print; exit }'
+}
+
+vwv_is_system_pkg() {
+  [ -n "$(vwv_pkg_line "$1")" ]
+}
+
+# Path of the APK Android is currently running for <pkg>.
+vwv_active_apk() {
+  local line=""
+  line=$(vwv_pkg_line "$1")
+  [ -n "$line" ] || return 1
+  line=${line#package:}
+  echo "${line%="$1"}"
+}
+
+# A system app currently running from an update in /data.
+vwv_is_updated_system() {
+  local apk=""
+  apk=$(vwv_active_apk "$1") || return 1
+  case "$apk" in
+    "$VWV_DATA_PREFIX"*) return 0 ;;
+  esac
+  return 1
+}
+
+vwv_in_allowlist() {
+  dumpsys webviewupdate 2>/dev/null | grep -q 'app\.vanadium\.webview'
+}
+
+vwv_current_webview() {
+  dumpsys webviewupdate 2>/dev/null | tr -d '\r' \
+    | sed -n 's/.*Current WebView package (name, version): (\([^,]*\),.*/\1/p' | head -n 1
+}
+
+# Ready for a no-reboot update: KernelSU supports hot install, the overlay is active,
+# both packages are system apps, and the live module holds both APKs.
+vwv_is_setup() {
+  local live="$1" key=""
+  [ "$KSU_HAS_HOT_INSTALL" = true ] || return 1
+  vwv_in_allowlist || return 1
+  for key in webview config; do
+    vwv_is_system_pkg "$(vwv_pkg "$key")" || return 1
+    [ -f "$live/$(vwv_apk_rel "$key")" ] || return 1
+  done
+  return 0
+}
+
+vwv_status_text() {
+  local dump=""
+  dump=$(dumpsys webviewupdate 2>/dev/null | tr -d '\r')
+  case "$dump" in
+    *"Current WebView package (name, version): (app.vanadium.webview,"*) echo "$VWV_STATUS_ACTIVE" ;;
+    *app.vanadium.webview*) echo "$VWV_STATUS_NOT_SELECTED" ;;
+    *) echo "$VWV_STATUS_MISSING" ;;
+  esac
+}
+
+# Replace only the description= line (the text is free-form, so no sed).
+vwv_set_description() {
+  local prop="$1" tmp="$1.tmp.$$"
+  VWV_DESC="$2" awk '/^description=/ { print "description=" ENVIRON["VWV_DESC"]; next } { print }' \
+    "$prop" > "$tmp" && mv -f "$tmp" "$prop"
+}
+
 # vwv_choose_mode <setup 0|1> <webview_changed 0|1> <config_changed 0|1>
 vwv_choose_mode() {
   if [ "$1" != 1 ]; then

@@ -4,6 +4,7 @@
 # so the work runs detached and this script returns at once.
 MODDIR=${0%/*}
 
+# shellcheck disable=SC2016 # $1 must expand in the child shell, not here
 setsid sh -c '. "$1/vanadium.sh"; vwv_apply_pending "$1"' _ "$MODDIR" \
   </dev/null >>"$MODDIR/hot-apply.log" 2>&1 &
 

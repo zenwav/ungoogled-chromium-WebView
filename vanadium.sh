@@ -121,7 +121,7 @@ vwv_overlay_dir() {
   fi
 }
 
-# --- Device state (pm list packages + dumpsys webviewupdate; never dumpsys package) ---
+# --- Device state: pm list packages and dumpsys webviewupdate only (no package dumps) ---
 
 VWV_STATUS_ACTIVE="✅ Active: Vanadium is the system WebView"
 VWV_STATUS_NOT_SELECTED="⚠️ Installed but not selected: Developer options → WebView implementation → Vanadium"

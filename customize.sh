@@ -82,4 +82,4 @@ case "$vwv_mode" in
     ;;
 esac
 
-rm -rf "$MODPATH/bin" "$MODPATH/Overlay" "$MODPATH/common" "$MODPATH/system/.placeholder"
+rm -rf "${MODPATH:?}/bin" "${MODPATH:?}/Overlay" "${MODPATH:?}/common" "${MODPATH:?}/system/.placeholder"

@@ -106,6 +106,21 @@ vwv_state_write() {
   printf 'webview %s\nconfig %s\n' "$2" "$3" > "$1/$VWV_STATE_FILE"
 }
 
+# Module-relative directory for the static WebView overlay (first existing overlay partition).
+vwv_overlay_dir() {
+  if getprop 2>/dev/null | grep -qi lineage || [ -d "$VWV_ROOT/system/product/overlay" ]; then
+    echo system/product/overlay
+  elif [ -d "$VWV_ROOT/system_ext/overlay" ]; then
+    echo system/system_ext/overlay
+  elif [ -d "$VWV_ROOT/system/overlay" ]; then
+    echo system/overlay
+  elif [ -d "$VWV_ROOT/system/vendor/overlay" ]; then
+    echo system/vendor/overlay
+  else
+    return 1
+  fi
+}
+
 # --- Device state (pm list packages + dumpsys webviewupdate; never dumpsys package) ---
 
 VWV_STATUS_ACTIVE="✅ Active: Vanadium is the system WebView"

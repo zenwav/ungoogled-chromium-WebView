@@ -1,12 +1,12 @@
-waitUntilBootCompleted() {
-    resetprop -w sys.boot_completed 0 && return
-    while [[ $(getprop sys.boot_completed) -eq 0 ]]; do
-        sleep 10
-    done
-}
+#!/system/bin/sh
+# uninstall.sh - KernelSU runs this in post-fs-data, before `pm` works, when the module is
+# removed. Wait for boot, then remove any /data copies; the system copies leave with the module
+# and Android falls back to its default WebView.
+MODDIR=${0%/*}
+. "$MODDIR/vanadium.sh"
 
 (
-waitUntilBootCompleted
-sleep 3
-pm uninstall app.vanadium.webview 2>/dev/null
-) &
+  vwv_wait_boot
+  sleep 3
+  vwv_uninstall_packages
+) >/dev/null 2>&1 &

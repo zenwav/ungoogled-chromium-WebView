@@ -26,6 +26,11 @@ _STUBS = {
 echo "pm $*" >> "$CALLS"
 first=$1
 for last; do :; done
+# Android: system_server may not write to a system_file log handed over as pm's stdout/stderr.
+if [ "$first" = install ] && { [ -f /dev/stdout ] || [ -f /dev/stderr ]; }; then
+  echo "cmd: Failure calling service package: Failed transaction (2147483646)" >&2
+  exit 255
+fi
 [ "$first" = install ] && cat >/dev/null
 [ -f "$FIX/pm_${first}_${last}" ] && cat "$FIX/pm_${first}_${last}"
 if [ -f "$FIX/pm_${first}.rc" ]; then exit "$(cat "$FIX/pm_${first}.rc")"; fi

@@ -190,10 +190,11 @@ vwv_status_text() {
 }
 
 # Replace only the description= line (the text is free-form, so no sed).
+# Boot scripts run with umask 0, so set the mode explicitly.
 vwv_set_description() {
   local prop="$1" tmp="$1.tmp.$$"
   VWV_DESC="$2" awk '/^description=/ { print "description=" ENVIRON["VWV_DESC"]; next } { print }' \
-    "$prop" > "$tmp" && mv -f "$tmp" "$prop"
+    "$prop" > "$tmp" && chmod 0644 "$tmp" && mv -f "$tmp" "$prop"
 }
 
 # --- Staging, installing, fold-back ---
@@ -247,9 +248,13 @@ vwv_stage() {
 }
 
 vwv_pm_install() {
-  local size=""
+  local size="" out="" rc=0
   size=$(wc -c < "$1" | tr -d ' ')
-  pm install -r -S "$size" < "$1"
+  # pm hands its stdout/stderr to system_server, which SELinux won't let write to our log
+  # file ("Failed transaction"). Capture through a pipe and write it out ourselves.
+  out=$(pm install -r -S "$size" < "$1" 2>&1) || rc=$?
+  [ -n "$out" ] && echo "$out"
+  return "$rc"
 }
 
 # Remove Android's /data copy when it is byte-identical to the module's APK.

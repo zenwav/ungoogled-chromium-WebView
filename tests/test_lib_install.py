@@ -75,6 +75,17 @@ def test_pm_install_streams_size(tmp_path):
     assert sb.call_lines() == ["pm install -r -S 10"]
 
 
+def test_pm_install_works_when_output_goes_to_a_log_file(tmp_path):
+    sb = Sandbox(tmp_path)
+    sb.fixture("pm_install_10", "Success\n")
+    apk = tmp_path / "x.apk"
+    apk.write_bytes(b"0123456789")
+    log = tmp_path / "hot-apply.log"
+    r = run_sh(sb, f'exec >>{q(log)} 2>&1; vwv_pm_install {q(apk)}; echo "rc=$?"')
+    assert r.returncode == 0
+    assert log.read_text().splitlines() == ["Success", "rc=0"]
+
+
 def test_pm_install_reports_failure(tmp_path):
     sb = Sandbox(tmp_path)
     sb.fixture("pm_install.rc", "1")

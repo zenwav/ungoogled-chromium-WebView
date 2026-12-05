@@ -263,6 +263,22 @@ vwv_foldback() {
   pm uninstall-system-updates "$pkg"
 }
 
+# After a hot install: install the changed packages from the live module (Config first),
+# so running apps switch right away. The next boot folds Android's /data copy back.
+vwv_apply_pending() {
+  local mod="$1" key=""
+  if [ -f "$mod/$VWV_PENDING_FILE" ]; then
+    for key in config webview; do
+      grep -qx "$key" "$mod/$VWV_PENDING_FILE" || continue
+      if ! vwv_pm_install "$mod/$(vwv_apk_rel "$key")"; then
+        echo "vwv: install of $key failed"
+      fi
+    done
+    rm -f "$mod/$VWV_PENDING_FILE"
+  fi
+  vwv_set_description "$mod/module.prop" "$(vwv_status_text)"
+}
+
 vwv_uninstall_packages() {
   pm uninstall "$(vwv_pkg config)"
   pm uninstall "$(vwv_pkg webview)"

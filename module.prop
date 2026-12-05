@@ -1,7 +1,7 @@
 id=Vanadium-WebView
 name=Vanadium WebView
-version=158.0.8127.92.0
-versionCode=26112410
+version=158.0.8127.92.0-config228
+versionCode=26120121
 author=None Baiano, zenwav
 description=Vanadium WebView and Vanadium Config from GrapheneOS as system apps. WebView updates apply without a reboot.
 updateJson=https://raw.githubusercontent.com/zenwav/ungoogled-chromium-WebView/vanadium/update.json

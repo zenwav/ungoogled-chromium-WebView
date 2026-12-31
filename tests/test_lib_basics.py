@@ -10,8 +10,8 @@ def test_pkg_and_paths(tmp_path):
     assert r.stdout.split() == [
         "app.vanadium.webview", "app.vanadium.config",
         "system/app/VanadiumWebView/VanadiumWebView.apk", "system/app/VanadiumConfig/VanadiumConfig.apk",
-        "https://gitlab.com/api/v4/projects/grapheneos%2Fplatform_external_vanadium/repository/files/prebuilt%2Farm64%2FVanadiumWebView.apk?ref=17",
-        "https://gitlab.com/grapheneos/platform_external_vanadium/-/raw/17/prebuilt/VanadiumConfig.apk"]
+        "https://gitlab.com/api/v4/projects/grapheneos%2Fplatform_external_vanadium/repository/files/prebuilt%2Farm64%2FVanadiumWebView.apk?ref=17-qpr2",
+        "https://gitlab.com/grapheneos/platform_external_vanadium/-/raw/17-qpr2/prebuilt/VanadiumConfig.apk"]
 
 
 def test_app_dir_lineage(tmp_path):

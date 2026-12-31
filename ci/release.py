@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_API = "https://gitlab.com/api/v4/projects/grapheneos%2Fplatform_external_vanadium"
-BRANCH = "17"
+BRANCH = "17-qpr2"
 WEBVIEW_PATH = "prebuilt/arm64/VanadiumWebView.apk"
 CONFIG_PATH = "prebuilt/VanadiumConfig.apk"
 CHANGELOG_URL = f"https://gitlab.com/grapheneos/platform_external_vanadium/-/commits/{BRANCH}?ref_type=heads"

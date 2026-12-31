@@ -1,0 +1,87 @@
+name: Update & Release Vanadium WebView Module
+
+# Thin wrapper: all release logic lives in ci/release.py.
+# GitHub runs scheduled workflows only from the default branch, so `vanadium` must stay the default.
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: 'Force release even if version unchanged'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  check-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: vanadium
+          fetch-depth: 0
+
+      - name: Check upstream Vanadium WebView and Config
+        id: upstream
+        shell: bash
+        run: python3 ci/release.py check
+
+      - name: Prepare and package the module
+        if: inputs.force_release == true || steps.upstream.outputs.is_newer == 'true'
+        id: build_module
+        shell: bash
+        env:
+          VERSION: ${{ steps.upstream.outputs.version }}
+          VCODE: ${{ steps.upstream.outputs.version_code }}
+          REPO: ${{ github.repository }}
+        run: |
+          ZIP_NAME="Vanadium-WebView-${VERSION}.zip"
+          python3 ci/release.py prepare --version "$VERSION" --version-code "$VCODE" --repo "$REPO"
+          python3 ci/release.py package "$ZIP_NAME"
+          sha256sum "${ZIP_NAME}" > "${ZIP_NAME}.sha256"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          echo "build_done=true" >> "$GITHUB_OUTPUT"
+
+      - name: Commit version updates to repository
+        if: steps.build_module.outputs.build_done == 'true'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add module.prop update.json
+          git commit -m "chore(release): update Vanadium WebView module to v${{ env.VERSION }}" || echo "No changes to commit"
+          git push origin vanadium
+
+      - name: Publish GitHub Release
+        if: steps.build_module.outputs.build_done == 'true'
+        uses: softprops/action-gh-release@v3.0.3
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Vanadium WebView v${{ env.VERSION }}
+          draft: false
+          prerelease: false
+          files: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.ZIP_NAME }}.sha256
+          body: |
+            ## Vanadium WebView KernelSU module
+
+            Automated release tracking GrapheneOS Vanadium (`17-qpr2/prebuilt`).
+
+            - **Vanadium WebView:** `${{ steps.upstream.outputs.webview_version }}` ([upstream commit](https://gitlab.com/grapheneos/platform_external_vanadium/-/commit/${{ steps.upstream.outputs.webview_commit }}))
+            - **Vanadium Config:** `${{ steps.upstream.outputs.config_version }}` ([upstream commit](https://gitlab.com/grapheneos/platform_external_vanadium/-/commit/${{ steps.upstream.outputs.config_commit }}))
+            - **Architecture:** arm64
+
+            ### Installation & updates
+            1. Requires Android 14+, arm64, KernelSU and a metamodule (NoMount, Meta Magic Mount RS, or Hybrid Mount in Magic/VFS mode).
+            2. First install: flash, reboot, then select **Vanadium** in Settings → Developer options → WebView implementation.
+            3. WebView updates apply without a reboot; Config-only updates need one. Updates are offered in the KernelSU manager.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

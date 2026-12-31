@@ -41,21 +41,21 @@ def test_latest_skips_unparseable_newest_commit():
 
 
 def test_require_default_branch():
-    release.require_default_branch({"default_branch": "17"})
+    release.require_default_branch({"default_branch": "17-qpr2"})
     with pytest.raises(SystemExit) as exc:
-        release.require_default_branch({"default_branch": "17-qpr2"})
-    assert "17-qpr2" in str(exc.value) and "17" in str(exc.value)
+        release.require_default_branch({"default_branch": "18"})
+    assert "'18'" in str(exc.value) and "'17-qpr2'" in str(exc.value)
 
 
 def test_compute_check():
     wv = [{"title": "version 158.0.8127.92.0", "id": "wvsha", "committed_date": WV_DATE}]
     cfg = [{"title": "Vanadium Config version 228", "id": "cfgsha", "committed_date": CFG_DATE}]
-    out = release.compute_check({"default_branch": "17"}, wv, cfg,
+    out = release.compute_check({"default_branch": "17-qpr2"}, wv, cfg,
                                 {"version": "158.0.8127.92.0", "versionCode": 26112410})
     assert out == {"version": "158.0.8127.92.0-config228", "version_code": "26120116",
                    "webview_version": "158.0.8127.92.0", "config_version": "228",
                    "webview_commit": "wvsha", "config_commit": "cfgsha", "is_newer": "true"}
-    same = release.compute_check({"default_branch": "17"}, wv, cfg,
+    same = release.compute_check({"default_branch": "17-qpr2"}, wv, cfg,
                                  {"version": "158.0.8127.92.0-config228", "versionCode": 26120116})
     assert same["is_newer"] == "false"
 
@@ -78,7 +78,7 @@ def test_render_update_json():
         "versionCode": 26120116,
         "zipUrl": "https://github.com/zenwav/ungoogled-chromium-WebView/releases/download/"
                   "v158.0.8127.92.0-config228/Vanadium-WebView-158.0.8127.92.0-config228.zip",
-        "changelog": "https://gitlab.com/grapheneos/platform_external_vanadium/-/commits/17?ref_type=heads"}
+        "changelog": "https://gitlab.com/grapheneos/platform_external_vanadium/-/commits/17-qpr2?ref_type=heads"}
 
 
 def test_prepare_rewrites_module_prop_and_update_json(tmp_path):
@@ -108,7 +108,7 @@ def test_compute_check_bumps_code_on_tie():
     # and KernelSU only offers updates with a higher versionCode.
     wv = [{"title": "version 158.0.8127.92.0", "id": "wvsha", "committed_date": WV_DATE}]
     cfg = [{"title": "Vanadium Config version 229", "id": "cfgsha", "committed_date": CFG_DATE}]
-    out = release.compute_check({"default_branch": "17"}, wv, cfg,
+    out = release.compute_check({"default_branch": "17-qpr2"}, wv, cfg,
                                 {"version": "158.0.8127.92.0-config228", "versionCode": 26120116})
     assert out["version"] == "158.0.8127.92.0-config229"
     assert out["version_code"] == "26120117"

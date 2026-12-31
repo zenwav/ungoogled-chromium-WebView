@@ -3,8 +3,8 @@
 # POSIX sh plus `local` (KernelSU runs scripts in busybox ash).
 
 VWV_PROJECT_API="https://gitlab.com/api/v4/projects/grapheneos%2Fplatform_external_vanadium"
-VWV_RAW_BASE="https://gitlab.com/grapheneos/platform_external_vanadium/-/raw/17"
-VWV_REF=17
+VWV_RAW_BASE="https://gitlab.com/grapheneos/platform_external_vanadium/-/raw/17-qpr2"
+VWV_REF=17-qpr2
 VWV_STATE_FILE=.vanadium-sha256
 VWV_PENDING_FILE=.pending-install
 VWV_LOG_FILE=hot-apply.log

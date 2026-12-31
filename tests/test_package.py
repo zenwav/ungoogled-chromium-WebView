@@ -7,6 +7,7 @@ import pytest
 from conftest import REPO
 
 SCRIPTS = ["customize.sh", "vanadium.sh", "hot-apply.sh", "service.sh", "uninstall.sh"]
+WORKFLOW = REPO / ".github" / "workflows" / "check-vanadium-update.yml"
 HARD_LINK = re.compile(r"(^|[;&|(\s])ln(\s+-[a-zA-Z]*)*\s")
 
 
@@ -56,7 +57,21 @@ def test_no_dumpsys_package_in_scripts():
         assert "dumpsys package" not in (REPO / name).read_text(encoding="utf-8"), name
 
 
-def test_no_workflows_on_module_branch():
-    # Workflows run from `main`; a copy here could be dispatched against this branch and
-    # publish a release with the old packaging logic.
-    assert not (REPO / ".github" / "workflows").exists()
+def test_release_workflow_lives_here():
+    # GitHub runs scheduled workflows only from the default branch, which is `vanadium`.
+    assert [p.name for p in WORKFLOW.parent.iterdir()] == [WORKFLOW.name]
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "ref: vanadium" in text and "git push origin vanadium" in text
+    assert "python3 ci/release.py check" in text
+
+
+def test_same_upstream_branch_everywhere():
+    lib = (REPO / "vanadium.sh").read_text(encoding="utf-8")
+    ci = (REPO / "ci/release.py").read_text(encoding="utf-8")
+    branches = {
+        "API ref": re.search(r"^VWV_REF=(\S+)$", lib, re.M).group(1),
+        "download URL": re.search(r'^VWV_RAW_BASE=".*/-/raw/([^"]+)"$', lib, re.M).group(1),
+        "CI": re.search(r'^BRANCH = "([^"]+)"$', ci, re.M).group(1),
+        "release notes": re.search(r"\(`([^`/]+)/prebuilt`\)", WORKFLOW.read_text(encoding="utf-8")).group(1),
+    }
+    assert set(branches.values()) == {"17-qpr2"}, branches
